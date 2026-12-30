@@ -10,6 +10,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -109,9 +115,19 @@ private fun LaserCostApp(context: Context) {
             topBar = { TopAppBar(title = { Text("Laser Cost", fontWeight = FontWeight.Bold) }) },
             bottomBar = {
                 NavigationBar {
-                    listOf("Cotizar", "Materiales", "Máquina", "Historial").forEachIndexed { i, label ->
-                        NavigationBarItem(selected = tab == i, onClick = { tab = i },
-                            icon = {}, label = { Text(label) })
+                    val destinations = listOf(
+                        Triple("Cotizar", Icons.Filled.Calculate, "Calcular costos y cotizar"),
+                        Triple("Materiales", Icons.Filled.Category, "Administrar materiales"),
+                        Triple("Máquina", Icons.Filled.Settings, "Configurar máquina"),
+                        Triple("Historial", Icons.Filled.History, "Ver cotizaciones guardadas")
+                    )
+                    destinations.forEachIndexed { i, destination ->
+                        NavigationBarItem(
+                            selected = tab == i,
+                            onClick = { tab = i },
+                            icon = { Icon(destination.second, contentDescription = destination.third) },
+                            label = { Text(destination.first) }
+                        )
                     }
                 }
             }
