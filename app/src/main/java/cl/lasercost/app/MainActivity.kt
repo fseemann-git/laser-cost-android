@@ -119,7 +119,9 @@ private fun LaserCostApp(context: Context) {
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
                 when (tab) {
                     0 -> CalculatorScreen(materials, amortization, operationRate, laborRate,
-                        waste, overhead, margin, vatEnabled, onSave = { q ->
+                        waste, { waste = it; persist() }, overhead, { overhead = it; persist() },
+                        margin, { margin = it; persist() }, vatEnabled,
+                        { vatEnabled = it; persist() }, onSave = { q ->
                             history.add(0, q); persist()
                         })
                     1 -> MaterialsScreen(materials, onChange = { persist() })
@@ -159,11 +161,14 @@ private fun ResultLine(label: String, value: String, bold: Boolean = false) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CalculatorScreen(
     materials: List<MaterialItem>, amortizationRate: Double, operationRate: String,
-    laborRate: String, waste: String, overhead: String, margin: String, vatEnabled: Boolean,
-    onSave: (Quote) -> Unit
+    laborRate: String, waste: String, setWaste: (String) -> Unit,
+    overhead: String, setOverhead: (String) -> Unit,
+    margin: String, setMargin: (String) -> Unit, vatEnabled: Boolean,
+    setVatEnabled: (Boolean) -> Unit, onSave: (Quote) -> Unit
 ) {
     var kind by remember { mutableStateOf("Corte") }
     var selected by remember { mutableIntStateOf(-1) }
@@ -230,6 +235,16 @@ private fun CalculatorScreen(
             Field("Tiempo de preparación (min)", prepMinutes, { prepMinutes = it; saved = false })
             Field("Otros costos directos (CLP)", otherCosts, { otherCosts = it; saved = false })
             Text("El tiempo de láser corresponde al pedido completo, no a cada unidad.")
+        }
+        Section("Parámetros de cotización") {
+            Field("Desperdicio estimado (%)", waste, setWaste)
+            Field("Gastos indirectos (%)", overhead, setOverhead)
+            Field("Margen sobre precio neto (%)", margin, setMargin)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Aplicar IVA (19%)")
+                Switch(checked = vatEnabled, onCheckedChange = setVatEnabled)
+            }
+            Text("El margen se calcula sobre el precio neto de venta y debe ser menor al 100%.")
         }
         Section("Cotización") {
             ResultLine("Costo material", money(materialCost))
