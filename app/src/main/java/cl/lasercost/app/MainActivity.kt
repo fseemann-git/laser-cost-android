@@ -183,8 +183,8 @@ private fun ResultLine(label: String, value: String, bold: Boolean = false) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CalculatorScreen(
-    materials: List<MaterialItem>, amortizationRate: Double, operationRate: String,
-    laborRate: String, waste: String, setWaste: (String) -> Unit,
+    materials: List<MaterialItem>, machines: List<MachineItem>, selectedMachineId: String,
+    onMachineSelected: (String) -> Unit, waste: String, setWaste: (String) -> Unit,
     overhead: String, setOverhead: (String) -> Unit,
     margin: String, setMargin: (String) -> Unit, vatEnabled: Boolean,
     setVatEnabled: (Boolean) -> Unit, onSave: (Quote) -> Unit
@@ -198,15 +198,16 @@ private fun CalculatorScreen(
     var prepMinutes by remember { mutableStateOf("5") }
     var otherCosts by remember { mutableStateOf("0") }
     var saved by remember { mutableStateOf(false) }
-
+    var machineExpanded by remember { mutableStateOf(false) }
+    val machine = machines.firstOrNull { it.id == selectedMachineId }
     val mat = materials.getOrNull(selected)
     val qty = number(quantity).toInt().coerceAtLeast(1)
     val time = number(laserMinutes).coerceAtLeast(0.0) + number(prepMinutes).coerceAtLeast(0.0)
     val materialCost = (mat?.costPerCm2 ?: 0.0) * number(pieceW) * number(pieceH) * qty *
         (1.0 + number(waste).coerceAtLeast(0.0) / 100.0)
-    val depreciation = time * amortizationRate
-    val operation = time * number(operationRate)
-    val labor = time * number(laborRate) / 60.0
+    val depreciation = time * (machine?.amortizationPerMinute ?: 0.0)
+    val operation = time * (machine?.operation ?: 0.0)
+    val labor = time * (machine?.labor ?: 0.0) / 60.0
     val direct = materialCost + depreciation + operation + labor + number(otherCosts)
     val indirect = direct * number(overhead).coerceAtLeast(0.0) / 100.0
     val totalCost = direct + indirect
@@ -217,6 +218,25 @@ private fun CalculatorScreen(
     val total = net + vat
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Section("Máquina de trabajo") {
+            if (machines.isEmpty()) {
+                Text("Primero registra una máquina en la sección Máquina. No hay una máquina predeterminada.")
+            } else {
+                ExposedDropdownMenuBox(expanded = machineExpanded, onExpandedChange = { machineExpanded = it }) {
+                    OutlinedTextField(value = machine?.name ?: "Seleccionar máquina",
+                        onValueChange = {}, readOnly = true, label = { Text("Seleccionar máquina") },
+                        modifier = Modifier.menuAnchor().fillMaxWidth())
+                    ExposedDropdownMenu(expanded = machineExpanded, onDismissRequest = { machineExpanded = false }) {
+                        machines.forEach { item ->
+                            DropdownMenuItem(text = { Text(item.name) }, onClick = {
+                                onMachineSelected(item.id); machineExpanded = false; saved = false
+                            })
+                        }
+                    }
+                }
+                if (machine != null) Text("Amortización: ${money(machine.amortizationPerMinute)} / min")
+            }
+        }
         Section("Tipo de trabajo") {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Corte", "Grabado", "Corte + grabado").forEach { option ->
@@ -283,7 +303,8 @@ private fun CalculatorScreen(
             Button(onClick = {
                 val stamp = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("es", "CL")).format(java.util.Date())
                 onSave(Quote(kind, qty, total, total / qty, stamp)); saved = true
-            }, modifier = Modifier.fillMaxWidth(), enabled = number(quantity) > 0 && marginRate < 1.0) {
+            }, modifier = Modifier.fillMaxWidth(),
+                enabled = machine != null && number(quantity) > 0 && marginRate < 1.0) {
                 Icon(Icons.Filled.Save, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(if (saved) "Cotización guardada" else "Guardar cotización")
             }
         }
@@ -346,34 +367,95 @@ private fun MaterialsScreen(materials: MutableList<MaterialItem>, onChange: () -
 
 @Composable
 private fun MachineScreen(
-    investment: String, setInvestment: (String) -> Unit,
-    months: String, setMonths: (String) -> Unit,
-    hours: String, setHours: (String) -> Unit,
-    operation: String, setOperation: (String) -> Unit,
-    labor: String, setLabor: (String) -> Unit,
-    amortization: Double
+    machines: MutableList<MachineItem>, selectedMachineId: String,
+    onSelect: (String) -> Unit, onChange: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Section("Configuración de máquina") {
-            Text("Máquina: xTool D1 10W")
-            Field("Inversión inicial (CLP)", investment, setInvestment)
-            Field("Plazo de recuperación (meses)", months, setMonths)
-            Field("Uso estimado (horas mensuales)", hours, setHours)
-            Card(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Amortización calculada", style = MaterialTheme.typography.titleMedium)
-                    Text("${money(amortization)} / minuto", style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold)
-                    Text("Es recuperación de inversión bajo los supuestos ingresados; no es una tarifa comercial.")
+    var show by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var name by remember { mutableStateOf("") }
+    var investment by remember { mutableStateOf("") }
+    var months by remember { mutableStateOf("24") }
+    var hours by remember { mutableStateOf("20") }
+    var operation by remember { mutableStateOf("10") }
+    var labor by remember { mutableStateOf("5000") }
+
+    fun openEditor(machine: MachineItem? = null) {
+        editingId = machine?.id
+        name = machine?.name ?: ""
+        investment = machine?.investment?.toString() ?: ""
+        months = machine?.months?.toString() ?: "24"
+        hours = machine?.hours?.toString() ?: "20"
+        operation = machine?.operation?.toString() ?: "10"
+        labor = machine?.labor?.toString() ?: "5000"
+        show = true
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Mis máquinas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Button(onClick = { openEditor() }) {
+                Icon(Icons.Filled.Add, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Agregar")
+            }
+        }
+        Text("Cada máquina conserva su propia inversión, uso y costos operativos.")
+        if (machines.isEmpty()) Text("No hay máquinas registradas. Agrega una para poder cotizar.")
+        LazyColumn {
+            items(machines.toList(), key = { it.id }) { item ->
+                Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            RadioButton(selected = selectedMachineId == item.id, onClick = { onSelect(item.id) })
+                            Column(Modifier.weight(1f)) {
+                                Text(item.name, fontWeight = FontWeight.Bold)
+                                Text("Inversión: ${money(item.investment)} · ${item.hours} h/mes")
+                            }
+                        }
+                        Text("Recuperación: ${item.months} meses · Amortización: ${money(item.amortizationPerMinute)}/min")
+                        Text("Operación: ${money(item.operation)}/min · Mano de obra: ${money(item.labor)}/h")
+                        Row {
+                            TextButton(onClick = { openEditor(item) }) { Text("Editar") }
+                            TextButton(onClick = {
+                                machines.remove(item)
+                                if (selectedMachineId == item.id) onSelect(machines.firstOrNull()?.id ?: "")
+                                onChange()
+                            }) {
+                                Icon(Icons.Filled.Delete, contentDescription = null)
+                                Spacer(Modifier.width(4.dp)); Text("Eliminar")
+                            }
+                        }
+                    }
                 }
             }
         }
-        Section("Costos operativos de referencia") {
-            Field("Operación y mantenimiento (CLP/min)", operation, setOperation)
-            Field("Mano de obra (CLP/hora)", labor, setLabor)
-            Text("Los $10/min y $5.000/h iniciales son estimaciones editables, no mediciones verificadas.")
-        }
     }
+    if (show) AlertDialog(
+        onDismissRequest = { show = false },
+        title = { Text(if (editingId == null) "Agregar máquina" else "Editar máquina") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Field("Nombre de la máquina", name, { name = it })
+                Field("Inversión inicial (CLP)", investment, { investment = it })
+                Field("Plazo de recuperación (meses)", months, { months = it })
+                Field("Uso estimado (horas mensuales)", hours, { hours = it })
+                Field("Operación y mantenimiento (CLP/min)", operation, { operation = it })
+                Field("Mano de obra (CLP/hora)", labor, { labor = it })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (name.isNotBlank() && number(investment) >= 0 && number(months) > 0 && number(hours) > 0) {
+                    val item = MachineItem(editingId ?: java.util.UUID.randomUUID().toString(),
+                        name.trim(), number(investment), number(months), number(hours),
+                        number(operation), number(labor))
+                    val index = machines.indexOfFirst { it.id == item.id }
+                    if (index >= 0) machines[index] = item else machines.add(item)
+                    if (selectedMachineId.isBlank()) onSelect(item.id)
+                    onChange(); show = false
+                }
+            }) { Text("Guardar") }
+        },
+        dismissButton = { TextButton(onClick = { show = false }) { Text("Cancelar") } }
+    )
 }
 
 @Composable
