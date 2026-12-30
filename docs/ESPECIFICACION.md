@@ -1,17 +1,20 @@
 # Especificación funcional — Laser Cost
 
 ## Propósito y límites
-Aplicación Android nativa dedicada exclusivamente a calcular costos y cotizar trabajos de corte y grabado láser con xTool D1 10W. No mezclar con PWA, Shopify ni otros proyectos.
+Aplicación Android nativa dedicada exclusivamente a calcular costos y cotizar trabajos de corte y grabado láser con múltiples máquinas configurables. No mezclar con PWA, Shopify ni otros proyectos.
 
-## Máquina y amortización
-Valores iniciales editables:
-- Inversión inicial: $1.000.000 CLP.
-- Recuperación: 24 meses.
-- Uso: 20 horas mensuales.
+## Máquinas y amortización
+- No incluir una máquina preestablecida ni asumir que el usuario tiene una xTool D1.
+- Permitir registrar varias máquinas con nombre, inversión inicial, plazo de recuperación, horas mensuales, costo de operación y mantenimiento por minuto y mano de obra por hora.
+- Permitir agregar, editar y eliminar máquinas.
+- Guardar los parámetros de cada máquina por separado.
+- La cotización debe exigir seleccionar una máquina registrada.
+- Los cálculos de amortización, operación y mano de obra deben usar exclusivamente los parámetros de la máquina seleccionada.
 - Amortización/minuto = inversión / (meses × horas mensuales × 60).
-- Valor inicial resultante: $34,72 CLP/min.
+- Aplicar amortización al tiempo valorizado (láser + preparación) cuando la máquina esté ocupada. No contar dos veces el mismo tiempo.
+- La amortización representa recuperación de inversión, nunca una tarifa comercial por minuto.
+- Si no hay máquinas registradas, impedir guardar una cotización e indicar que primero debe agregarse una máquina.
 
-Aplicar amortización al tiempo valorizado (láser + preparación) cuando la máquina esté ocupada. No contar dos veces el mismo tiempo. La amortización representa recuperación de inversión, nunca una tarifa comercial por minuto.
 
 ## Materiales
 Guardar por cada combinación de material y espesor:
