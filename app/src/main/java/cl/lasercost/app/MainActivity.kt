@@ -60,15 +60,24 @@ private fun LaserCostApp(context: Context) {
     val prefs = remember { context.getSharedPreferences("laser_cost", Context.MODE_PRIVATE) }
     var tab by remember { mutableIntStateOf(0) }
 
-    var investment by remember { mutableStateOf(prefs.getString("investment", "1000000") ?: "1000000") }
-    var months by remember { mutableStateOf(prefs.getString("months", "24") ?: "24") }
-    var hoursMonth by remember { mutableStateOf(prefs.getString("hours", "20") ?: "20") }
-    var operationRate by remember { mutableStateOf(prefs.getString("operation", "10") ?: "10") }
-    var laborRate by remember { mutableStateOf(prefs.getString("labor", "5000") ?: "5000") }
     var waste by remember { mutableStateOf(prefs.getString("waste", "15") ?: "15") }
     var overhead by remember { mutableStateOf(prefs.getString("overhead", "10") ?: "10") }
     var margin by remember { mutableStateOf(prefs.getString("margin", "35") ?: "35") }
     var vatEnabled by remember { mutableStateOf(prefs.getBoolean("vat", true)) }
+
+    val machines = remember {
+        mutableStateListOf<MachineItem>().apply {
+            try {
+                val arr = JSONArray(prefs.getString("machines", "[]") ?: "[]")
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(MachineItem(o.getString("id"), o.getString("name"), o.optDouble("investment"),
+                        o.optDouble("months"), o.optDouble("hours"), o.optDouble("operation"), o.optDouble("labor")))
+                }
+            } catch (_: Exception) { }
+        }
+    }
+    var selectedMachineId by remember { mutableStateOf(prefs.getString("selected_machine_id", "") ?: "") }
 
     val materials = remember {
         mutableStateListOf<MaterialItem>().apply {
@@ -103,15 +112,15 @@ private fun LaserCostApp(context: Context) {
         val ha = JSONArray()
         history.forEach { ha.put(JSONObject().put("kind", it.kind).put("quantity", it.quantity)
             .put("total", it.total).put("unit", it.unit).put("date", it.date)) }
-        prefs.edit().putString("investment", investment).putString("months", months)
-            .putString("hours", hoursMonth).putString("operation", operationRate)
-            .putString("labor", laborRate).putString("waste", waste).putString("overhead", overhead)
+        val mc = JSONArray()
+        machines.forEach { mc.put(JSONObject().put("id", it.id).put("name", it.name)
+            .put("investment", it.investment).put("months", it.months).put("hours", it.hours)
+            .put("operation", it.operation).put("labor", it.labor)) }
+        prefs.edit().putString("waste", waste).putString("overhead", overhead)
             .putString("margin", margin).putBoolean("vat", vatEnabled)
-            .putString("materials", ma.toString()).putString("history", ha.toString()).apply()
+            .putString("materials", ma.toString()).putString("history", ha.toString())
+            .putString("machines", mc.toString()).putString("selected_machine_id", selectedMachineId).apply()
     }
-
-    val amortization = if (number(months) > 0 && number(hoursMonth) > 0)
-        number(investment) / (number(months) * number(hoursMonth) * 60.0) else 0.0
 
     MaterialTheme {
         Scaffold(
@@ -137,17 +146,16 @@ private fun LaserCostApp(context: Context) {
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
                 when (tab) {
-                    0 -> CalculatorScreen(materials, amortization, operationRate, laborRate,
-                        waste, { waste = it; persist() }, overhead, { overhead = it; persist() },
-                        margin, { margin = it; persist() }, vatEnabled,
-                        { vatEnabled = it; persist() }, onSave = { q ->
+                    0 -> CalculatorScreen(materials, machines, selectedMachineId,
+                        { selectedMachineId = it; persist() }, waste, { waste = it; persist() },
+                        overhead, { overhead = it; persist() }, margin, { margin = it; persist() },
+                        vatEnabled, { vatEnabled = it; persist() }, onSave = { q ->
                             history.add(0, q); persist()
                         })
                     1 -> MaterialsScreen(materials, onChange = { persist() })
-                    2 -> MachineScreen(investment, { investment = it; persist() },
-                        months, { months = it; persist() }, hoursMonth, { hoursMonth = it; persist() },
-                        operationRate, { operationRate = it; persist() },
-                        laborRate, { laborRate = it; persist() }, amortization)
+                    2 -> MachineScreen(machines, selectedMachineId,
+                        onSelect = { selectedMachineId = it; persist() },
+                        onChange = { persist() })
                     else -> HistoryScreen(history, onClear = { history.clear(); persist() })
                 }
             }
