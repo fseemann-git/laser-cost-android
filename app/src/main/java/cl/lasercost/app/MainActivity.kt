@@ -11,10 +11,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -112,7 +115,7 @@ private fun LaserCostApp(context: Context) {
 
     MaterialTheme {
         Scaffold(
-            topBar = { TopAppBar(title = { Text("Laser Cost", fontWeight = FontWeight.Bold) }) },
+            topBar = { TopAppBar(title = { Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Filled.Calculate, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Laser Cost", fontWeight = FontWeight.Bold) } }) },
             bottomBar = {
                 NavigationBar {
                     val destinations = listOf(
@@ -281,7 +284,7 @@ private fun CalculatorScreen(
                 val stamp = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("es", "CL")).format(java.util.Date())
                 onSave(Quote(kind, qty, total, total / qty, stamp)); saved = true
             }, modifier = Modifier.fillMaxWidth(), enabled = number(quantity) > 0 && marginRate < 1.0) {
-                Text(if (saved) "Cotización guardada" else "Guardar cotización")
+                Icon(Icons.Filled.Save, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(if (saved) "Cotización guardada" else "Guardar cotización")
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -300,7 +303,7 @@ private fun MaterialsScreen(materials: MutableList<MaterialItem>, onChange: () -
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Materiales y espesores", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Button(onClick = { show = true }) { Text("Agregar") }
+            Button(onClick = { show = true }) { Icon(Icons.Filled.Add, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Agregar") }
         }
         Text("Cada combinación de material y espesor se guarda por separado.")
         LazyColumn {
@@ -311,7 +314,7 @@ private fun MaterialsScreen(materials: MutableList<MaterialItem>, onChange: () -
                         Text("Plancha: ${item.width} × ${item.height} cm · Precio: ${money(item.price)}")
                         Text("Superficie: ${"%.2f".format(Locale.US, item.area)} cm²")
                         Text("Costo: ${money(item.costPerCm2)} / cm²", fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { materials.remove(item); onChange() }) { Text("Eliminar") }
+                        TextButton(onClick = { materials.remove(item); onChange() }) { Icon(Icons.Filled.Delete, contentDescription = null); Spacer(Modifier.width(4.dp)); Text("Eliminar") }
                     }
                 }
             }
