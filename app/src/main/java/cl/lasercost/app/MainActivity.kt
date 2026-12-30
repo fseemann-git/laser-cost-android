@@ -37,6 +37,19 @@ private data class MaterialItem(
     val costPerCm2 get() = if (area > 0) price / area else 0.0
 }
 
+private data class MachineItem(
+    val id: String,
+    val name: String,
+    val investment: Double,
+    val months: Double,
+    val hours: Double,
+    val operation: Double,
+    val labor: Double
+) {
+    val amortizationPerMinute: Double
+        get() = if (months > 0.0 && hours > 0.0) investment / (months * hours * 60.0) else 0.0
+}
+
 private data class Quote(
     val kind: String, val quantity: Int, val total: Double, val unit: Double,
     val date: String
